@@ -315,7 +315,7 @@ export class TaskProgressBarSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Auto-update metadata")
 			.setDesc(
-				"Automatically update metadata when all tasks are completed"
+				"Update the 'status' and 'finished' properties of notes as tasks are completed. When off, note properties are not changed."
 			)
 			.addToggle((toggle) =>
 				toggle
@@ -330,6 +330,28 @@ export class TaskProgressBarSettingTab extends PluginSettingTab {
 		// Only show these settings if auto-update is enabled
 		if (this.plugin.settings.autoUpdateMetadata) {
 			this.displayMetadataSettings(containerEl);
+		}
+
+		// Add Kanban integration settings
+		new Setting(containerEl).setName("Kanban integration").setHeading();
+
+		new Setting(containerEl)
+			.setName("Update Kanban boards")
+			.setDesc(
+				"Automatically move cards in Kanban boards based on task status"
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.autoUpdateKanban)
+					.onChange(async (value) => {
+						this.plugin.settings.autoUpdateKanban = value;
+						await this.plugin.saveSettings();
+						this.display();
+					})
+			);
+
+		if (this.plugin.settings.autoUpdateKanban) {
+			this.displayKanbanIntegrationSettings(containerEl);
 		}
 
 		// Add new section for auto-add to Kanban
@@ -539,28 +561,6 @@ export class TaskProgressBarSettingTab extends PluginSettingTab {
 		// Show status label settings if status changing is enabled
 		if (this.plugin.settings.autoChangeStatus) {
 			this.displayStatusLabelSettings(containerEl);
-		}
-
-		// Add Kanban integration settings
-		new Setting(containerEl).setName("Kanban integration").setHeading();
-
-		new Setting(containerEl)
-			.setName("Update Kanban boards")
-			.setDesc(
-				"Automatically move cards in Kanban boards based on task status"
-			)
-			.addToggle((toggle) =>
-				toggle
-					.setValue(this.plugin.settings.autoUpdateKanban)
-					.onChange(async (value) => {
-						this.plugin.settings.autoUpdateKanban = value;
-						await this.plugin.saveSettings();
-						this.display();
-					})
-			);
-
-		if (this.plugin.settings.autoUpdateKanban) {
-			this.displayKanbanIntegrationSettings(containerEl);
 		}
 	}
 

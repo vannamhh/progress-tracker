@@ -428,7 +428,13 @@ export class TaskProgressBarView extends ItemView {
 	// ============================================================================
 
 	async updateStatusBasedOnProgress(file: TFile, progressPercentage: number): Promise<boolean> {
-		if (!file || !this.settings.autoChangeStatus) return false;
+		if (
+			!file ||
+			!this.settings.autoUpdateMetadata ||
+			!this.settings.autoChangeStatus
+		) {
+			return false;
+		}
 
 		try {
 			let needsUpdate = false;

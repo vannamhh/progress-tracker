@@ -20,6 +20,7 @@ import { DataviewApi } from "./interfaces/types";
 
 // Import utilities
 import { DebugLogger } from "./utils/logger";
+import { hasTasksInContent, parseCheckbox } from "./utils/helpers";
 
 // Import services
 import { DataviewService } from "./services/DataviewService";
@@ -219,6 +220,13 @@ export default class TaskProgressBarPlugin extends Plugin {
 										this.kanbanService.setIsUpdatingFromKanban(true);
 										
 										setTimeout(async () => {
+											// Don't overwrite text typed since the check;
+											// the next editor change runs it again
+											if (editor.getValue() !== content) {
+												this.kanbanService.setIsUpdatingFromKanban(false);
+												return;
+											}
+
 											const syncedContent =
 												await this.kanbanService.syncAllCheckboxStatesToMappings(
 													currentFile,
@@ -245,10 +253,8 @@ export default class TaskProgressBarPlugin extends Plugin {
 
 						// Original logic for regular file changes
 						if (
-							content.includes("- [") ||
-							this.lastFileContent.includes("- [") ||
-							/- \[[^\]]*\]/.test(content) ||
-							/- \[[^\]]*\]/.test(this.lastFileContent)
+							hasTasksInContent(content) ||
+							hasTasksInContent(this.lastFileContent)
 						) {
 							const hasContentChanged = this.hasTaskContentChanged(
 								this.lastFileContent,
@@ -283,7 +289,7 @@ export default class TaskProgressBarPlugin extends Plugin {
 
 						// Check if content contains tasks and if they have changed (enhanced for custom states)
 						if (
-							(content.includes("- [") || /- \[[^\]]*\]/.test(content)) &&
+							hasTasksInContent(content) &&
 							this.hasTaskContentChanged(this.lastFileContent, content)
 						) {
 							this.lastActiveFile = activeView.file;
@@ -362,10 +368,10 @@ export default class TaskProgressBarPlugin extends Plugin {
 		// Extract task lines for comparison
 		const oldTaskLines = oldContent
 			.split("\n")
-			.filter((line) => /- \[[^\]]*\]/.test(line));
+			.filter((line) => parseCheckbox(line) !== null);
 		const newTaskLines = newContent
 			.split("\n")
-			.filter((line) => /- \[[^\]]*\]/.test(line));
+			.filter((line) => parseCheckbox(line) !== null);
 
 		// Check if number of tasks changed
 		if (oldTaskLines.length !== newTaskLines.length) {
