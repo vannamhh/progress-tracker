@@ -1,158 +1,119 @@
-# Progress Tracker Plugin for Obsidian
+# ProgressTracker
 
-A plugin for Obsidian that helps you track progress of your tasks in real-time. It provides a visual progress bar and integrates with Kanban boards to help you manage your tasks more effectively.
+An Obsidian plugin that shows the task progress of the current note in the sidebar and moves its card on your Kanban boards, for people who plan their work in Markdown notes.
 
-## What's new in the latest update
+![Sidebar view showing 89% and 8/9 tasks for the open note](Screenshot.jpg)
 
-- **Sidebar duplication bug fixed:** Only one progress tracker view is created, even after reloads.
-- **Sidebar position:** Progress tracker now appears in the right sidebar by default.
-- **Custom checkbox states:** Improved support and protection for custom states in Kanban boards.
-- **View initialization:** Progress bar view now reliably loads and updates when opened.
+Listed in the [Obsidian community plugin directory](https://community.obsidian.md/plugins/progress-tracker), with 7,503 downloads as of 2026-12-23 ([source](https://github.com/obsidianmd/obsidian-releases/blob/master/community-plugin-stats.json)).
 
 ## Features
 
-- Real-time progress tracking of tasks in your notes
-- Visual progress bar showing completion percentage
-- Automatic status updates based on task completion
-- Kanban board integration for task management
-- **Custom checkbox states for Kanban columns** (NEW!)
-- Customizable colors and thresholds
-- Debug mode for troubleshooting
+- Progress bar, percentage and completed/total task count for the active note. Tasks inside code blocks are ignored.
+- Updates the note's `status` property as tasks are completed, and sets a `finished` date at 100%.
+- Moves the card that links to the note to the matching column of a Kanban board.
+- Can add notes that contain tasks to a board you choose.
+- Can map each Kanban column to a checkbox state such as `[/]` or `[-]`.
+- Theme colors, a preset color scheme, or custom colors and thresholds.
+
+## Requirements
+
+- Obsidian 1.1.0 or later.
+- The [Dataview](https://github.com/blacksmithgu/obsidian-dataview) plugin, installed and enabled. Without it the sidebar shows "Dataview not available".
+- Optional: the [Kanban](https://github.com/community-archive/obsidian-kanban) plugin, if you want to use boards.
+
+The plugin can be installed on mobile, but the bar may not be visible on narrow screens ([#6](https://github.com/vannamhh/progress-tracker/issues/6)).
 
 ## Installation
 
-1. Open Obsidian Settings
-2. Go to Community Plugins and disable Safe Mode
-3. Click Browse and search for "Progress Tracker"
-4. Install the plugin
-5. Enable the plugin in your Community Plugins list
+From Obsidian:
+
+1. Open **Settings → Community plugins** and turn on community plugins.
+2. Select **Browse** and search for "ProgressTracker".
+3. Install and enable the plugin.
+
+Manually:
+
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/vannamhh/progress-tracker/releases/latest).
+2. Copy them to `<vault>/.obsidian/plugins/progress-tracker/`.
+3. Reload Obsidian and enable the plugin in **Settings → Community plugins**.
 
 ## Usage
 
-### Basic Usage
+### Track a note
 
-1. Create tasks in your notes using Markdown checkboxes:
-   ```markdown
-   - [ ] Task 1
-   - [x] Completed task
-   - [ ] Task 3
-   ```
+Write tasks with `-` list markers:
 
-2. The progress bar will automatically update as you check/uncheck tasks.
+```markdown
+- [ ] Open task
+- [x] Completed task
+```
 
-### Kanban Integration
+The view opens in the right sidebar and updates when you open a note or change its tasks. If you close it, use the **Progress Tracker** ribbon icon to open it again.
 
-The plugin can automatically move cards in your Kanban boards based on task completion:
+### Note properties
 
-1. Set up a Kanban board in Obsidian
-2. Configure the target Kanban board in plugin settings
-3. As you complete tasks, cards will move to appropriate columns
+These updates are on by default and change the properties of notes that contain tasks:
 
-### Custom Checkbox States (NEW!)
+| Progress | `status` | `finished` |
+| --- | --- | --- |
+| 0% | `Todo` | removed |
+| 1–99% | `In Progress` | removed |
+| 100% | `Completed` | today's date |
 
-You can now configure custom checkbox states for different Kanban columns:
+You can change the status labels in the settings. To stop property updates and card moves, turn off **Change status** and **Update Kanban boards** first, then **Auto-update metadata**. The first two settings are hidden once **Auto-update metadata** is off, but they keep their last value.
 
-1. Enable "Custom Checkbox States" in plugin settings
-2. Configure mappings between column names and checkbox states:
-   - `Todo` → `[ ]` (unchecked)
-   - `In Progress` → `[/]` (in progress)
-   - `Complete` → `[x]` (completed)
-   - `Done` → `[x]` (completed)
-   - Or any custom states like `[>]`, `[-]`, etc.
+### Kanban boards
 
-3. When cards are moved between columns, their checkbox states will automatically update
+A card belongs to a note when it links to it, for example `- [ ] [[My note]]`. When you open the note or change its tasks, the plugin moves the card to the column whose name matches the note's status, or to the closest match.
 
-#### Supported Checkbox States
+A file is treated as a board if either of these is true:
 
-- `[ ]` - Todo/Unchecked
-- `[x]` - Completed
-- `[/]` - In Progress
-- `[>]` - Forwarded/Deferred
-- `[-]` - Cancelled
-- `[!]` - Important
+- Its `kanban-plugin` property is `basic`.
+- It has at least two level-2 headings that contain common column names, such as `Todo`, `In Progress` or `Done`.
 
-#### Kanban Normalization Protection (NEW!)
+Notes with "kanban" in their path are not moved or added as cards.
 
-The plugin now includes intelligent protection against unwanted checkbox state normalization by the Kanban plugin:
+To add notes to a board automatically, turn on **Auto-add files to Kanban board**, then choose the board and column. When a target board is set, only that board is updated. Otherwise, the plugin checks every board in the vault.
 
-- **Real-Time Detection**: Instantly detects when the Kanban plugin tries to convert custom states to standard states
-- **Immediate Reversion**: Automatically reverts unwanted normalizations in real-time
-- **Smart Pattern Analysis**: Distinguishes between legitimate user changes and unwanted plugin normalizations
-- **Selective Protection**: Only protects states that match your column mappings while preserving legitimate changes
-- **Multi-Layer Defense**: Combines immediate detection, movement analysis, and content comparison for comprehensive protection
-- **Non-Invasive**: Works seamlessly without interfering with normal Kanban operations
-- **Debug Support**: Comprehensive logging and testing commands for troubleshooting
+### Custom checkbox states
 
-**How it works:**
-1. **Immediate Detection**: Monitors editor changes in real-time to catch normalization as it happens
-2. **Pattern Recognition**: Analyzes content changes to identify unwanted custom state → [x] conversions
-3. **Smart Reversion**: Automatically restores correct checkbox states based on column mappings
-4. **Movement Protection**: Prevents card movements from triggering unwanted normalization cascades
+Turn on **Enable custom checkbox states** to count states other than `[ ]` and `[x]` as unfinished tasks, and to set a checkbox state for each column. The default mapping is:
 
-This ensures your custom checkbox states (like `[/]`, `[~]`, etc.) remain intact when working with Kanban boards, even when the Kanban plugin tries to normalize them.
+| Column | State |
+| --- | --- |
+| Todo | `[ ]` |
+| In Progress | `[/]` |
+| Complete | `[x]` |
+| Done | `[x]` |
 
-### Enhanced Custom State Support
+These options become available:
 
-The plugin now properly recognizes and counts all custom checkbox states with advanced conflict prevention and precision targeting. When custom checkbox states are enabled:
+- **Enable Kanban card checkbox sync** updates a card's checkbox when you drag it to another column.
+- **Auto-sync checkbox states on Kanban open** updates every card on a board the first time you open it in a session.
+- **Protect custom checkbox states from Kanban normalization** restores mapped states that the Kanban plugin changes to `[x]`. It needs card checkbox sync.
 
-- **Progress Calculation**: Custom states (like `[/]`, `[-]`, `[~]`) are counted as "tasks in progress" and included in the total task count
-- **Smart Auto-Sync**: Auto-sync only updates cards that don't already have the correct checkbox state for their column
-- **Conflict Prevention**: Advanced timing detection prevents race conditions between auto-sync and manual card movements
-- **Precision Targeting**: Only cards that actually moved between columns are updated, eliminating false positives
-- **Content Normalization**: Card movements are detected by normalized content comparison, not checkbox states or fuzzy matching
-- **Preserved States**: Cards with existing correct states are left unchanged to prevent unnecessary modifications
-- **Enhanced Detection**: All task-related changes are properly detected regardless of checkbox state
+Before you turn on custom states, make sure every card starts with a checkbox. Plain link items such as `- [[My note]]` are not handled correctly yet ([#7](https://github.com/vannamhh/progress-tracker/issues/7)).
 
-**Note:** When updating checkbox states, only the main card checkbox is modified. Sub-items and nested checkboxes within cards are preserved to maintain data integrity. The plugin uses sophisticated position-based replacement and precision targeting to ensure only cards that actually moved are updated, completely preventing accidental modifications to other cards.
+### Troubleshooting
 
-### Settings
+Turn on **Show debug info** to see the task counts in the sidebar and detailed logs in the developer console. The settings page also shows whether Dataview was found. Report problems in [GitHub issues](https://github.com/vannamhh/progress-tracker/issues).
 
-#### Progress Bar Colors
-- Choose between default theme colors or custom color schemes
-- Set custom colors for different progress levels
-- Configure progress thresholds
+## Changelog
 
-#### Performance
-- Adjust update delays for different actions
-- Configure animation settings
-- Set maximum height for the progress bar container
+- **1.5.4** (2026-02-09): Skips updates for notes without tasks and removes verbose logging.
+- **1.5.3** (2026-02-09): Keeps the existing `status` of notes that have no tasks.
+- **1.5.2** (2026-02-09): Leaves code blocks out of the progress bar count.
+- **1.5.1** (2026-01-18): Splits the source into modules.
+- **1.5.0** (2025-12-04): Opens a single view, in the right sidebar instead of the left.
 
-#### Metadata Auto-Update
-- Automatically update file metadata on task completion
-- Configure status labels for different progress states
-- Set up finished date tracking
+Earlier versions are on the [releases page](https://github.com/vannamhh/progress-tracker/releases).
 
-#### Kanban Integration
-- Enable/disable automatic Kanban board updates
-- Configure target Kanban board
-- Set up column mapping for task states
+## Author
 
-#### Custom Checkbox States
-- Enable custom checkbox state management
-- Configure column-to-checkbox mappings
-- Add/remove column mappings as needed
-- Reset to default mappings
+Hoang Nam (https://github.com/vannamhh)
 
-## Troubleshooting
-
-If you encounter issues:
-
-1. Enable Debug Mode in settings to see detailed logs
-2. Check if Dataview plugin is installed and enabled
-3. Verify your Kanban board configuration
-4. Clear the completed files cache if needed
-5. Check custom checkbox state mappings if using that feature
-
-## Support
-
-If you find this plugin helpful, you can:
-
-- Star the repository
-- Report issues on GitHub
-- Submit feature requests
-- Contribute to the code
+This project started from the [Obsidian sample plugin](https://github.com/obsidianmd/obsidian-sample-plugin).
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
-
+See the [LICENSE](LICENSE) file.
