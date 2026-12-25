@@ -11,6 +11,7 @@ import { FileService } from "./FileService";
 import {
 	normalizeCardContentForComparison,
 	updateCheckboxStateInCardText,
+	parseCardCheckbox,
 	extractObsidianLinks,
 	extractMarkdownLinks,
 	escapeRegExp,
@@ -650,16 +651,14 @@ export class KanbanService {
 						newColumn,
 						cardIndex
 					);
-					if (cardPosition !== -1) {
-						// Replace only the specific card at the found position
-						const cardLines = foundCard.text.split("\n");
-						const updatedCardLines = updatedCardText.split("\n");
-
-						// Replace the card lines at the specific position
-						lines.splice(
-							cardPosition,
-							cardLines.length,
-							...updatedCardLines
+					if (
+						cardPosition !== -1 &&
+						lines[cardPosition] === foundCard.text.split("\n")[0]
+					) {
+						// Only the checkbox on the card's first line changes
+						lines[cardPosition] = updateCheckboxStateInCardText(
+							lines[cardPosition],
+							targetCheckboxState
 						);
 						changesFound++;
 
@@ -885,12 +884,12 @@ export class KanbanService {
 			}
 
 			// Check for unwanted normalization
-			const oldMatch = oldLine.match(/^(\s*- )\[([^\]]*)\]/);
-			const newMatch = newLine.match(/^(\s*- )\[([^\]]*)\]/);
+			const oldMatch = parseCardCheckbox(oldLine);
+			const newMatch = parseCardCheckbox(newLine);
 
 			if (oldMatch && newMatch && currentColumn) {
-				const oldState = oldMatch[2];
-				const newState = newMatch[2];
+				const oldState = oldMatch.state;
+				const newState = newMatch.state;
 
 				// Get expected state for this column
 				const expectedState = this.getCheckboxStateForColumn(currentColumn);
@@ -942,12 +941,12 @@ export class KanbanService {
 			const newLine = newLines[i];
 
 			// Check if this line had a custom checkbox state that got normalized
-			const oldCheckboxMatch = oldLine.match(/^(\s*- )\[([^\]]*)\]/);
-			const newCheckboxMatch = newLine.match(/^(\s*- )\[([^\]]*)\]/);
+			const oldCheckboxMatch = parseCardCheckbox(oldLine);
+			const newCheckboxMatch = parseCardCheckbox(newLine);
 
 			if (oldCheckboxMatch && newCheckboxMatch) {
-				const oldState = oldCheckboxMatch[2];
-				const newState = newCheckboxMatch[2];
+				const oldState = oldCheckboxMatch.state;
+				const newState = newCheckboxMatch.state;
 
 				// Detect normalization: custom state → standard state
 				if (
@@ -1168,12 +1167,12 @@ export class KanbanService {
 			const oldLine = oldLines[i];
 			const newLine = newLines[i];
 
-			const oldMatch = oldLine.match(/^(\s*- )\[([^\]]*)\]/);
-			const newMatch = newLine.match(/^(\s*- )\[([^\]]*)\]/);
+			const oldMatch = parseCardCheckbox(oldLine);
+			const newMatch = parseCardCheckbox(newLine);
 
 			if (oldMatch && newMatch) {
-				const oldState = oldMatch[2];
-				const newState = newMatch[2];
+				const oldState = oldMatch.state;
+				const newState = newMatch.state;
 
 				// Count any checkbox state changes
 				if (oldState !== newState) {
@@ -1225,12 +1224,12 @@ export class KanbanService {
 			const oldLine = oldLines[i];
 			const newLine = newLines[i];
 
-			const oldMatch = oldLine.match(/^(\s*- )\[([^\]]*)\]/);
-			const newMatch = newLine.match(/^(\s*- )\[([^\]]*)\]/);
+			const oldMatch = parseCardCheckbox(oldLine);
+			const newMatch = parseCardCheckbox(newLine);
 
 			if (oldMatch && newMatch) {
-				const oldState = oldMatch[2];
-				const newState = newMatch[2];
+				const oldState = oldMatch.state;
+				const newState = newMatch.state;
 
 				// Check if this is any normalization (not just custom → [x])
 				if (oldState !== newState) {
@@ -1262,9 +1261,7 @@ export class KanbanService {
 							newState !== expectedStateChar
 						) {
 							// Only change the checkbox state, preserve the card content
-							const newPrefix = newMatch[1]; // "- " part
-							const newSuffix = newLine.substring(newMatch[0].length); // Everything after checkbox
-							revertedLines[i] = `${newPrefix}[${oldState}]${newSuffix}`;
+							revertedLines[i] = `${newMatch.prefix}[${oldState}]${newMatch.rest}`;
 							revertCount++;
 
 							this.logger.log(
@@ -1320,11 +1317,11 @@ export class KanbanService {
 				// Update each card in this column using position-based replacement
 				for (const item of columnData.items) {
 					// Check if the card already has the correct checkbox state
-					const currentCheckboxMatch = item.text.match(
-						/^(\s*- )\[([^\]]*)\]/
+					const currentCheckbox = parseCardCheckbox(
+						item.text.split("\n")[0]
 					);
-					const currentCheckboxState = currentCheckboxMatch
-						? `[${currentCheckboxMatch[2]}]`
+					const currentCheckboxState = currentCheckbox
+						? `[${currentCheckbox.state}]`
 						: null;
 
 					// Only update if the current state is different from target state
@@ -1341,15 +1338,10 @@ export class KanbanService {
 								columnName
 							);
 							if (cardPosition !== -1) {
-								// Replace only the specific card at the found position
-								const cardLines = item.text.split("\n");
-								const updatedCardLines = updatedCardText.split("\n");
-
-								// Replace the card lines at the specific position
-								lines.splice(
-									cardPosition,
-									cardLines.length,
-									...updatedCardLines
+								// Only the checkbox on the card's first line changes
+								lines[cardPosition] = updateCheckboxStateInCardText(
+									lines[cardPosition],
+									targetCheckboxState
 								);
 								totalChanges++;
 
@@ -1855,26 +1847,10 @@ export class KanbanService {
 			return cardContent;
 		}
 
-		const targetCheckboxState = this.getCheckboxStateForColumn(targetColumnName);
-
-		// Split content into lines to process only the first line (main card)
-		const lines = cardContent.split("\n");
-		if (lines.length === 0) return cardContent;
-
-		// Pattern to match various checkbox states
-		const checkboxPattern = /^(\s*- )\[[^\]]*\](.*)$/;
-
-		// Only update the first line if it matches the pattern (main card line)
-		if (checkboxPattern.test(lines[0])) {
-			lines[0] = lines[0].replace(
-				checkboxPattern,
-				(match, prefix, suffix) => {
-					return `${prefix}${targetCheckboxState}${suffix}`;
-				}
-			);
-		}
-
-		return lines.join("\n");
+		return updateCheckboxStateInCardText(
+			cardContent,
+			this.getCheckboxStateForColumn(targetColumnName)
+		);
 	}
 
 	/**
@@ -1936,7 +1912,9 @@ export class KanbanService {
 
 			// Process each column to find and move the card
 			let cardMoved = false;
-			let newContent = boardContent;
+
+			// Read the board again: it may have changed while waiting for the cache
+			let newContent = await this.app.vault.read(boardFile);
 
 			// Split content into lines for more accurate processing
 			const lines = newContent.split("\n");
@@ -2011,11 +1989,13 @@ export class KanbanService {
 				}
 			}
 
-			// If card was moved, update the file
-			if (cardMoved) {
-				newContent = lines.join("\n");
-				await this.app.vault.modify(boardFile, newContent);
+			if (!cardMoved) {
+				return boardContent;
 			}
+
+			// The card was moved, update the file
+			newContent = lines.join("\n");
+			await this.app.vault.modify(boardFile, newContent);
 
 			return newContent;
 		} catch (error) {
@@ -2062,7 +2042,7 @@ export class KanbanService {
 			}
 
 			// Read the board content
-			const boardContent = await this.app.vault.read(kanbanFile);
+			let boardContent = await this.app.vault.read(kanbanFile);
 
 			// Skip if this is not a Kanban board
 			if (!this.isKanbanBoard(kanbanFile)) {
@@ -2100,6 +2080,13 @@ export class KanbanService {
 
 			if (!targetColumnName) {
 				this.logger.log(`Could not find column "${targetColumn}" in Kanban board ${boardPath}`);
+				return false;
+			}
+
+			// Read the board again: it may have changed while waiting for the cache
+			boardContent = await this.app.vault.read(kanbanFile);
+			if (this.containsFileReference(boardContent, file)) {
+				this.logger.log(`File ${file.path} is already in Kanban board ${boardPath}`);
 				return false;
 			}
 

@@ -14,6 +14,52 @@ export function removeCodeBlocks(content: string): string {
 }
 
 // ============================================================================
+// Checkbox Parsing
+// ============================================================================
+
+/**
+ * A list item that starts with a checkbox: exactly one character between the
+ * brackets, followed by whitespace or the end of the line. This excludes links
+ * such as "- [[Note]]" and "- [text](url)". Items inside blockquotes match too.
+ */
+const CHECKBOX_PATTERN = /^((?:\s*>)*\s*[-*+] )\[([^\[\]])\](?=\s|$)/u;
+
+/**
+ * Parts of a list item that starts with a checkbox
+ */
+export interface ParsedCheckbox {
+	prefix: string; // Everything before the checkbox, e.g. "\t- "
+	state: string; // Character between the brackets
+	rest: string; // Everything after the checkbox
+}
+
+/**
+ * Parse the checkbox at the start of a list item
+ * @param line - Single line of Markdown
+ * @returns Parsed parts, or null if the line has no checkbox
+ */
+export function parseCheckbox(line: string): ParsedCheckbox | null {
+	const match = line.match(CHECKBOX_PATTERN);
+	if (!match) return null;
+
+	return {
+		prefix: match[1],
+		state: match[2],
+		rest: line.substring(match[0].length),
+	};
+}
+
+/**
+ * Parse the checkbox of a Kanban card line. Cards always use the "-" marker.
+ * @param line - Single line of a Kanban board
+ * @returns Parsed parts, or null if the line has no card checkbox
+ */
+export function parseCardCheckbox(line: string): ParsedCheckbox | null {
+	const checkbox = parseCheckbox(line);
+	return checkbox?.prefix.trim() === "-" ? checkbox : null;
+}
+
+// ============================================================================
 // Task Counting
 // ============================================================================
 
@@ -34,18 +80,12 @@ export interface TaskCounts {
  * @returns TaskCounts object with breakdown of task states
  */
 export function countAllTasks(content: string, enableCustomCheckboxStates: boolean): TaskCounts {
-	const contentWithoutCodeBlocks = removeCodeBlocks(content);
-	
-	let incomplete = 0;
-	let completed = 0;
+	const taskCounts = countTasksByCheckboxState(content);
+	const incomplete = taskCounts[" "] || 0;
+	let completed = taskCounts["x"] || 0;
 	let customStates = 0;
 	
 	if (enableCustomCheckboxStates) {
-		// Enhanced counting for custom checkbox states
-		const taskCounts = countTasksByCheckboxState(content);
-		incomplete = taskCounts[" "] || 0;
-		completed = taskCounts["x"] || 0;
-		
 		// Count all custom states
 		for (const [state, count] of Object.entries(taskCounts)) {
 			if (state !== " " && state !== "x" && state.trim() !== "") {
@@ -53,19 +93,11 @@ export function countAllTasks(content: string, enableCustomCheckboxStates: boole
 			}
 		}
 	} else {
-		// Legacy counting - only [ ] and [x]
-		incomplete = (contentWithoutCodeBlocks.match(/- \[ \]/g) || []).length;
-		completed = (contentWithoutCodeBlocks.match(/- \[x\]/gi) || []).length;
+		// Only [ ], [x] and [X]
+		completed += taskCounts["X"] || 0;
 	}
 	
-	let total = incomplete + completed + customStates;
-	
-	// Try relaxed regex if no tasks found
-	if (total === 0) {
-		incomplete = (contentWithoutCodeBlocks.match(/[-*] \[ \]/g) || []).length;
-		completed = (contentWithoutCodeBlocks.match(/[-*] \[x\]/gi) || []).length;
-		total = incomplete + completed;
-	}
+	const total = incomplete + completed + customStates;
 	
 	return { incomplete, completed, customStates, total };
 }
@@ -178,8 +210,9 @@ export function validateContent(
 export function hasTasksInContent(content: string): boolean {
 	// Remove code blocks before checking for tasks
 	const contentWithoutCodeBlocks = removeCodeBlocks(content);
-	const extendedTaskRegex = /- \[[^\]]*\]/i;
-	return extendedTaskRegex.test(contentWithoutCodeBlocks);
+	return contentWithoutCodeBlocks
+		.split("\n")
+		.some((line) => parseCheckbox(line) !== null);
 }
 
 /**
@@ -197,9 +230,9 @@ export function countTasksByCheckboxState(content: string): {
 	const lines = contentWithoutCodeBlocks.split("\n");
 
 	for (const line of lines) {
-		const match = line.trim().match(/^- \[([^\]]*)\]/);
-		if (match) {
-			const state = match[1];
+		const checkbox = parseCheckbox(line);
+		if (checkbox) {
+			const { state } = checkbox;
 			taskCounts[state] = (taskCounts[state] || 0) + 1;
 		}
 	}
@@ -227,12 +260,8 @@ export function hasTaskContentChanged(
 	const newLines = newContentWithoutCodeBlocks.split("\n");
 
 	// Find task lines in both contents - support all checkbox states
-	const oldTasks = oldLines.filter((line) =>
-		line.trim().match(/^[-*] \[[^\]]*\]/i)
-	);
-	const newTasks = newLines.filter((line) =>
-		line.trim().match(/^[-*] \[[^\]]*\]/i)
-	);
+	const oldTasks = oldLines.filter((line) => parseCheckbox(line) !== null);
+	const newTasks = newLines.filter((line) => parseCheckbox(line) !== null);
 
 	// Compare task count
 	if (oldTasks.length !== newTasks.length) {
@@ -257,13 +286,19 @@ export function hasTaskContentChanged(
  */
 export function normalizeCardContentForComparison(cardContent: string): string {
 	return cardContent
-		.replace(/^(\s*- )\[[^\]]*\](.*)$/gm, "$1$2") // Remove checkbox states
+		.split("\n")
+		.map((line) => {
+			const checkbox = parseCardCheckbox(line);
+			return checkbox ? checkbox.prefix + checkbox.rest : line;
+		})
+		.join("\n")
 		.trim(); // Remove extra whitespace
 }
 
 /**
  * Update checkbox state in a single card text
- * Only updates the main card checkbox, preserving sub-items and nested checkboxes
+ * Only updates the main card checkbox, preserving sub-items and nested checkboxes.
+ * Cards without a checkbox are returned unchanged.
  * @param cardText - Card text to update
  * @param targetCheckboxState - Target checkbox state (e.g., "[x]", "[ ]", "[/]")
  * @returns Updated card text
@@ -274,21 +309,10 @@ export function updateCheckboxStateInCardText(
 ): string {
 	// Split content into lines to process only the first line (main card)
 	const lines = cardText.split("\n");
-	if (lines.length === 0) return cardText;
+	const checkbox = parseCardCheckbox(lines[0]);
+	if (!checkbox) return cardText;
 
-	// Pattern to match various checkbox states: - [ ], - [x], - [/], - [>], etc.
-	// Remove global flag to only match once per line
-	const checkboxPattern = /^(\s*[-*] )\[[^\]]*\](.*)$/;
-
-	// Only update the first line if it matches the pattern (main card line)
-	if (checkboxPattern.test(lines[0])) {
-		lines[0] = lines[0].replace(
-			checkboxPattern,
-			(match, prefix, suffix) => {
-				return `${prefix}${targetCheckboxState}${suffix}`;
-			}
-		);
-	}
+	lines[0] = `${checkbox.prefix}${targetCheckboxState}${checkbox.rest}`;
 
 	// Join lines back together, preserving sub-items unchanged
 	return lines.join("\n");
