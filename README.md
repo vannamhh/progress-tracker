@@ -98,7 +98,7 @@ Turn on **Show debug info** to see the task counts in the sidebar and detailed l
 
 ## Changelog
 
-- **1.5.5**:
+- **1.5.5** (2026-12-25):
   - Fixes card text being lost when custom checkbox states were synced on cards without a checkbox, such as `- [[My note]]`.
   - Keeps edits made to a board while the plugin is moving or adding a card.
   - Counts only real checkboxes as tasks, not links such as `- [[My note]]` or `- [text](url)`. Tasks with `*` and `+` list markers now count too.
