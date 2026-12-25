@@ -1,6 +1,6 @@
 {
 	"name": "progress-tracker",
-	"version": "1.5.4",
+	"version": "1.5.5",
 	"description": "Track task completion with a visual progress bar in your sidebar",
 	"main": "main.js",
 	"scripts": {
@@ -15,7 +15,7 @@
 		"task"
 	],
 	"author": "Hoang Nam (https://github.com/vannamhh)",
-	"license": "MIT",
+	"license": "GPL-3.0-only",
 	"devDependencies": {
 		"@types/node": "^16.11.6",
 		"@typescript-eslint/eslint-plugin": "5.29.0",

@@ -21,8 +21,6 @@ Listed in the [Obsidian community plugin directory](https://community.obsidian.m
 - The [Dataview](https://github.com/blacksmithgu/obsidian-dataview) plugin, installed and enabled. Without it the sidebar shows "Dataview not available".
 - Optional: the [Kanban](https://github.com/community-archive/obsidian-kanban) plugin, if you want to use boards.
 
-The plugin can be installed on mobile, but the bar may not be visible on narrow screens ([#6](https://github.com/vannamhh/progress-tracker/issues/6)).
-
 ## Installation
 
 From Obsidian:
@@ -41,7 +39,7 @@ Manually:
 
 ### Track a note
 
-Write tasks with `-` list markers:
+Write tasks as list items with a checkbox. The `-`, `*` and `+` list markers all work:
 
 ```markdown
 - [ ] Open task
@@ -60,7 +58,7 @@ These updates are on by default and change the properties of notes that contain 
 | 1–99% | `In Progress` | removed |
 | 100% | `Completed` | today's date |
 
-You can change the status labels in the settings. To stop property updates and card moves, turn off **Change status** and **Update Kanban boards** first, then **Auto-update metadata**. The first two settings are hidden once **Auto-update metadata** is off, but they keep their last value.
+You can change the status labels in the settings. Turn off **Auto-update metadata** to stop all property updates. Card moves have their own setting, **Update Kanban boards**.
 
 ### Kanban boards
 
@@ -92,7 +90,7 @@ These options become available:
 - **Auto-sync checkbox states on Kanban open** updates every card on a board the first time you open it in a session.
 - **Protect custom checkbox states from Kanban normalization** restores mapped states that the Kanban plugin changes to `[x]`. It needs card checkbox sync.
 
-Before you turn on custom states, make sure every card starts with a checkbox. Plain link items such as `- [[My note]]` are not handled correctly yet ([#7](https://github.com/vannamhh/progress-tracker/issues/7)).
+Cards without a checkbox, such as `- [[My note]]`, keep their text and do not get one.
 
 ### Troubleshooting
 
@@ -100,6 +98,12 @@ Turn on **Show debug info** to see the task counts in the sidebar and detailed l
 
 ## Changelog
 
+- **1.5.5**:
+  - Fixes card text being lost when custom checkbox states were synced on cards without a checkbox, such as `- [[My note]]`.
+  - Keeps edits made to a board while the plugin is moving or adding a card.
+  - Counts only real checkboxes as tasks, not links such as `- [[My note]]` or `- [text](url)`. Tasks with `*` and `+` list markers now count too.
+  - Turning off **Auto-update metadata** now stops all changes to `status` and `finished`. The Kanban settings are always visible.
+  - Shows the progress bar on screens up to 600px wide.
 - **1.5.4** (2026-02-09): Skips updates for notes without tasks and removes verbose logging.
 - **1.5.3** (2026-02-09): Keeps the existing `status` of notes that have no tasks.
 - **1.5.2** (2026-02-09): Leaves code blocks out of the progress bar count.
@@ -116,4 +120,4 @@ This project started from the [Obsidian sample plugin](https://github.com/obsidi
 
 ## License
 
-See the [LICENSE](LICENSE) file.
+[GPL-3.0-only](LICENSE)

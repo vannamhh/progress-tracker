@@ -1,10 +1,10 @@
 {
 	"id": "progress-tracker",
 	"name": "ProgressTracker",
-	"version": "1.5.4",
+	"version": "1.5.5",
 	"minAppVersion": "1.1.0",
 	"description": "Track task completion with a visual progress bar in your sidebar, auto update column Kanban",
-	"author": "VN",
+	"author": "Hoang Nam",
 	"authorUrl": "https://github.com/vannamhh/",
 	"isDesktopOnly": false
 }
